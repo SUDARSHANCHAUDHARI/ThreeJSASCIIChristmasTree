@@ -197,6 +197,9 @@ const RAMP = ' .,:-~=+*vxo%#&W@';
 const CELL_SIZES = [4, 5, 6, 8, 10];
 const LIGHT_MODES = ['spiral', 'tips', 'off'];
 const SCENES = ['tree', 'snowman', 'ornament', 'countdown'];
+// Colour management off before the first THREE.Color is built, or three.js converts that colour
+// to linear light at construction and BG reaches the shader as rgb(0, 0, 1) instead of #04060e.
+THREE.ColorManagement.enabled = false;
 const BG = new THREE.Color(0x04060e);
 
 const THEMES = {
@@ -228,7 +231,6 @@ const envelope = (y) => { const u = Math.min(1, Math.max(0, (y - Y0) / (Y1 - Y0)
 const growTime = (y) => T_GROW[0] + (T_GROW[1] - T_GROW[0]) * Math.min(1, Math.max(0, y / Y1));
 
 // ---------- renderer + ASCII pass ----------
-THREE.ColorManagement.enabled = false;
 const canvas = document.getElementById('c');
 let renderer;
 try {
@@ -775,7 +777,7 @@ function updateOverlays() {
   }
   const deg = ((THREE.MathUtils.radToDeg(controls.getAzimuthalAngle()) % 360) + 360) % 360;
   const lights = state.scene === 'tree' && state.lights !== 'off' ? 170 : 0;
-  hudBL.textContent = `xmas-tree.html · ${state.scene} · ${state.theme} · ${CELL_SIZES[state.cellIdx]}px cells · music ${state.music ? 'on' : 'off'}${state.paused ? ' · paused' : ''}\n` +
+  hudBL.textContent = `index.html · ${state.scene} · ${state.theme} · ${CELL_SIZES[state.cellIdx]}px cells · music ${state.music ? 'on' : 'off'}${state.paused ? ' · paused' : ''}\n` +
     `rotation ${deg.toFixed(2).padStart(6)}°   lights ${lights} (${state.lights})   grid ${grid.cols}×${grid.rows}   snow ${Math.min(snowCount.stuck, MAX_STUCK) + Math.min(snowCount.pile, MAX_PILE)}`;
   hudTR.textContent = `◆ t ${t.toFixed(2).padStart(5, '0')}s`;
   hudTL.textContent = state.recording ? '● REC (V to stop)' : '';

@@ -61,5 +61,7 @@ A shader or WebGL error does not show up in these checks. It only appears in the
 
 Nothing below has been fixed; it is part of the approved look. Fix only what the owner asks for.
 
-- Low (verified in Chrome on 2026-12-02): `BG` is created before `THREE.ColorManagement.enabled = false`, so three.js converts it to linear light. Empty cells render as rgb(0, 0, 1), not the intended `#04060e` (4, 6, 14) that the page CSS and the terminal version use.
-- Low: the bottom-left status line still names the file `xmas-tree.html`; the page is `index.html`.
+Both findings below were fixed on 2026-12-04 at the owner's request; nothing is outstanding.
+
+- Fixed 2026-12-04: `BG` was created before `THREE.ColorManagement.enabled = false`, so three.js converted it to linear light and empty cells rendered as rgb(0, 0, 1) instead of the intended `#04060e` (4, 6, 14) that the page CSS and the terminal version use. The switch now sits immediately before the first `new THREE.Color`, and `colour-check.mjs` asserts that ordering so it cannot come back.
+- Fixed 2026-12-04: the bottom-left status line named the file `xmas-tree.html`; it now says `index.html`. (The screenshot download is still saved as `xmas-tree.png`, which is deliberate.)
