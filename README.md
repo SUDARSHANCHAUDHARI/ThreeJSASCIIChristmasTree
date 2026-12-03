@@ -1,10 +1,10 @@
-# ASCIIChristmasTree
+# ThreeJSASCIIChristmasTree
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-green) ![three.js r170](https://img.shields.io/badge/three.js-r170-black) ![WebGL](https://img.shields.io/badge/platform-WebGL-blue)
 
 > A turning 3D Christmas tree drawn in coloured ASCII letters that grows from the ground up and dresses itself with tinsel, baubles, lights, a star and presents, rendered live with three.js.
 
-ASCIIChristmasTree is a single-page WebGL piece. A point-cloud tree grows whorl by whorl, then gets its tinsel, star, baubles, lights and presents while snow falls, and a MERRY CHRISTMAS message types itself out underneath. Every pixel on screen is a letter from a 17-step ASCII ramp. It is for anyone who wants a festive terminal look in a browser.
+ThreeJSASCIIChristmasTree is a single-page WebGL piece. A point-cloud tree grows whorl by whorl, then gets its tinsel, star, baubles, lights and presents while snow falls, and a MERRY CHRISTMAS message types itself out underneath. Every pixel on screen is a letter from a 17-step ASCII ramp. It is for anyone who wants a festive terminal look in a browser.
 
 ## Overview
 
@@ -32,8 +32,8 @@ The scene is ordinary three.js: thousands of points for the needles, tinsel, lig
 Open the page through any static file server:
 
 ```sh
-git clone https://github.com/SUDARSHANCHAUDHARI/ASCIIChristmasTree.git
-cd ASCIIChristmasTree
+git clone https://github.com/SUDARSHANCHAUDHARI/ThreeJSASCIIChristmasTree.git
+cd ThreeJSASCIIChristmasTree
 python3 -m http.server 8080
 # open http://localhost:8080
 ```

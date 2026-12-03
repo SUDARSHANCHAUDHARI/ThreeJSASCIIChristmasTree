@@ -1,8 +1,8 @@
-# ASCIIChristmasTree Repository Instructions
+# ThreeJSASCIIChristmasTree Repository Instructions
 
 ## Scope
 
-ASCIIChristmasTree is a single static page, `index.html`, with no build step. Node checks live in `checks/`. Its runtime is three.js r170 (ES modules from jsDelivr through an import map, pinned to an exact version) and Google Fonts. Do not add a framework, bundler, backend or analytics unless the project owner explicitly asks.
+ThreeJSASCIIChristmasTree is a single static page, `index.html`, with no build step. Node checks live in `checks/`. Its runtime is three.js r170 (ES modules from jsDelivr through an import map, pinned to an exact version) and Google Fonts. Do not add a framework, bundler, backend or analytics unless the project owner explicitly asks.
 
 ## Behavior contracts
 
