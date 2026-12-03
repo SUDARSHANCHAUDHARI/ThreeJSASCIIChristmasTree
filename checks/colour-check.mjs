@@ -24,6 +24,13 @@ export function check(colourManagement) {
   assert.ok(off > 0 && hexLine && themes, 'colour management line, hexRGB or THEMES not found in index.html');
   assert.ok(off < hexLine.index, 'hexRGB is defined before colour management is turned off');
 
+  // The switch is global and only applies to Colors built after it, so it has to come before the
+  // first `new THREE.Color` in the file as well — not merely before hexRGB. BG was built earlier
+  // than the switch until 2026-12-04 and reached the shader as rgb(0, 0, 1) rather than #04060e.
+  const firstColor = html.indexOf('new THREE.Color(');
+  assert.ok(firstColor > 0, 'no `new THREE.Color(` found in index.html');
+  assert.ok(off < firstColor, 'a THREE.Color is built before colour management is turned off');
+
   THREE.ColorManagement.enabled = colourManagement;
   const { hexRGB, THEMES } = new Function('THREE', `${hexLine[0]}\n${themes[0]}\nreturn { hexRGB, THEMES };`)(THREE);
 
