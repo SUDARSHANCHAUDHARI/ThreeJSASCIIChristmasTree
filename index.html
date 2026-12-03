@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Christmas Tree</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Mono:wght@400;700&display=swap">
+<style>
+/* Layout: full-bleed ASCII canvas with the tree centred; status text top and bottom-left, settings card behind the hamburger bottom-left (full width on phones). Single dark look by choice. */
+:root {
+  --bg: #04060e;
+  --hud: #7d8299;
+  --hud-dim: #5a5f73;
+  --gold: #ffc337;
+  --red: #e1232d;
+  --green: #3cc85a;
+  --rec: #ff3b3b;
+  --ink: #e8ebf5;
+  --ink-dim: rgba(232, 235, 245, .58);
+  --card: rgba(8, 10, 20, .78);
+  --edge: rgba(232, 235, 245, .14);
+  --accent: var(--gold);
+  --font-display: "Chakra Petch", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: dark;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+[hidden] { display: none !important; }   /* .panel and .nogl set display: grid, which would beat the hidden attribute */
+body { font-family: var(--font-data); color: var(--hud); }
+canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+canvas:active { cursor: grabbing; }
+canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hud { position: fixed; font-size: 12px; line-height: 1.45; pointer-events: none; white-space: pre; }
+#hud-bl { left: 16px; bottom: calc(16px + 44px + 10px + env(safe-area-inset-bottom, 0px)); }
+#hud-tr { right: 12px; top: 10px; color: var(--gold); }
+#hud-tl { left: 12px; top: 10px; color: var(--rec); }
+#msg { position: fixed; left: 0; right: 0; bottom: 6vh; text-align: center; font-size: clamp(12px, 1.6vw, 20px);
+       letter-spacing: 0.35em; font-weight: bold; pointer-events: none; white-space: pre; }
+#msg span { text-shadow: 0 0 8px currentColor; }
+
+.menu-btn {
+  position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.menu-btn:hover { border-color: var(--ink-dim); }
+.menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menu-btn .bars { position: relative; width: 18px; height: 12px; }
+.menu-btn .bars span {
+  position: absolute; left: 0; width: 100%; height: 2px; border-radius: 2px; background: currentColor;
+  transition: transform .2s ease, opacity .2s ease, top .2s ease;
+}
+.menu-btn .bars span:nth-child(1) { top: 0; }
+.menu-btn .bars span:nth-child(2) { top: 5px; }
+.menu-btn .bars span:nth-child(3) { top: 10px; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(1) { top: 5px; transform: rotate(45deg); }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(2) { opacity: 0; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(3) { top: 5px; transform: rotate(-45deg); }
+@media (prefers-reduced-motion: reduce) { .menu-btn .bars span { transition: none; } }
+
+.panel {
+  position: fixed; left: 16px; bottom: calc(16px + 44px + 8px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100% - 100px); overflow-y: auto;
+  width: min(300px, calc(100% - 32px));
+  display: grid; gap: 10px; padding: 14px;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  font-family: var(--font-display);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.panel h1 { margin: 0; font-size: .95rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.field { display: grid; gap: 4px; }
+.field-label, .row label { font-family: var(--font-data); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-dim); }
+.row { display: grid; grid-template-columns: 82px 1fr 48px; align-items: center; gap: 8px; }
+.row input[type="range"] { width: 100%; accent-color: var(--accent); min-width: 0; }
+.row output { font-family: var(--font-data); font-size: .72rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.panel input:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(255, 255, 255, .04); }
+.seg button {
+  font: 500 .8rem/1 var(--font-display); color: var(--ink-dim);
+  background: transparent; border: 0; border-radius: 6px; padding: 7px 8px; cursor: pointer;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { color: var(--bg); background: var(--accent); }
+.note { margin: 0; font-family: var(--font-data); font-size: .66rem; line-height: 1.5; color: var(--ink-dim); }
+
+@media (max-width: 480px) {
+  .panel { width: calc(100% - 32px); gap: 8px; padding: 12px; }
+}
+
+.hint {
+  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  margin: 0; max-width: calc(100% - 92px); text-align: right;
+  font-family: var(--font-data); font-size: .7rem; letter-spacing: .04em; color: var(--ink-dim);
+  pointer-events: none; transition: opacity .6s ease;
+}
+.hint.gone { opacity: 0; }
+
+.nogl {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
+  text-align: center; color: var(--ink-dim); font-size: .95rem;
+}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="A Christmas tree drawn in coloured ASCII letters that grows, gets decorated and turns slowly. Drag or use the arrow keys to rotate; scroll or pinch to zoom."></canvas>
+<div id="msg"></div>
+<div class="hud" id="hud-tl"></div>
+<div class="hud" id="hud-tr"></div>
+<div class="hud" id="hud-bl"></div>
+
+<button class="menu-btn" id="menu" type="button" aria-label="Settings" aria-expanded="false" aria-controls="panel">
+  <span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>
+</button>
+
+<form class="panel" id="panel" autocomplete="off" hidden>
+  <h1>ASCII Christmas Tree</h1>
+  <div class="field">
+    <span class="field-label" id="scene-label">Scene</span>
+    <div class="seg" role="group" aria-labelledby="scene-label">
+      <button type="button" data-scene="tree" aria-pressed="true">Tree</button>
+      <button type="button" data-scene="snowman" aria-pressed="false">Snowman</button>
+      <button type="button" data-scene="ornament" aria-pressed="false">Ornament</button>
+      <button type="button" data-scene="countdown" aria-pressed="false">Countdown</button>
+    </div>
+  </div>
+  <div class="field">
+    <span class="field-label" id="theme-label">Theme</span>
+    <div class="seg" role="group" aria-labelledby="theme-label">
+      <button type="button" data-theme="classic" aria-pressed="true">Classic</button>
+      <button type="button" data-theme="frost" aria-pressed="false">Frost</button>
+      <button type="button" data-theme="candy" aria-pressed="false">Candy</button>
+    </div>
+  </div>
+  <div class="field">
+    <span class="field-label" id="lights-label">Lights</span>
+    <div class="seg" role="group" aria-labelledby="lights-label">
+      <button type="button" data-lights="spiral" aria-pressed="true">Spiral</button>
+      <button type="button" data-lights="tips" aria-pressed="false">Tips</button>
+      <button type="button" data-lights="off" aria-pressed="false">Off</button>
+    </div>
+  </div>
+  <div class="row"><label for="cell">Cell size</label><input id="cell" type="range" min="0" max="4" step="1" value="1"><output for="cell" id="cell-v">5 px</output></div>
+  <div class="field">
+    <span class="field-label" id="music-label">Music</span>
+    <div class="seg" role="group" aria-labelledby="music-label">
+      <button type="button" data-music="1" aria-pressed="false">On</button>
+      <button type="button" data-music="0" aria-pressed="true">Off</button>
+    </div>
+  </div>
+  <div class="field">
+    <span class="field-label" id="cap-label">Capture</span>
+    <div class="seg" role="group" aria-labelledby="cap-label">
+      <button type="button" id="shot">Screenshot</button>
+      <button type="button" id="rec" aria-pressed="false">Record</button>
+    </div>
+  </div>
+  <p class="note">Keys: 1-4 scene · T theme · L lights · H cell size · M music · S screenshot · V record · Space pause · R restart · arrows rotate.</p>
+</form>
+
+<p class="hint" id="hint">Drag to rotate · scroll or pinch to zoom</p>
+
+<div class="nogl" id="nogl" hidden>This page needs WebGL. Turn on hardware acceleration in your browser, then reload.</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------- config ----------
+const params = new URLSearchParams(location.search);
+const YEAR = new Date().getFullYear();
+const MESSAGE = (params.get('msg') || `MERRY CHRISTMAS ${YEAR}`).toUpperCase().slice(0, 40);
+const S = 4;                                   // world units per tree height
+const Y0 = 0.14, Y1 = 0.90, STAR_Y = 0.94;
+const T_GROW = [0.3, 6.0], T_TINSEL = 6.5, T_STAR = 7.0, T_BALLS = 8.0, T_LIGHTS = 9.0, T_GIFTS = 11.0, T_MSG = 13.0;
+const LOOP_S = 45;
+const RAMP = ' .,:-~=+*vxo%#&W@';
+const CELL_SIZES = [4, 5, 6, 8, 10];
+const LIGHT_MODES = ['spiral', 'tips', 'off'];
+const SCENES = ['tree', 'snowman', 'ornament', 'countdown'];
+const BG = new THREE.Color(0x04060e);
+
+const THEMES = {
+  classic: { dark: 0x08371a, bright: 0x4bd755, balls: [0xe1232d, 0xffc337], tinsel: 0xffc337, star: 0xffcd3c,
+             lights: [0xffd678, 0xffd678, 0xffd678, 0xff5a3c, 0x78aaff] },
+  frost:   { dark: 0x193755, bright: 0xbee6ff, balls: [0x4682ff, 0xe6ebfa], tinsel: 0xc8dcff, star: 0xe6f0ff,
+             lights: [0xcde6ff, 0xcde6ff, 0x78aaff] },
+  candy:   { dark: 0x08321c, bright: 0x5adc78, balls: [0xf03c8c, 0xfafafa], tinsel: 0xff78b4, star: 0xff96d2,
+             lights: [0xff78c8, 0xffffff, 0x78dcff, 0xffdc78] },
+};
+const THEME_NAMES = Object.keys(THEMES);
+
+const state = {
+  t: parseFloat(params.get('t') || '0'), paused: false, scene: SCENES.includes(params.get('scene')) ? params.get('scene') : 'tree',
+  theme: THEME_NAMES.includes(params.get('theme')) ? params.get('theme') : 'classic',
+  lights: 'spiral', cellIdx: 1, music: false, recording: false,
+};
+
+// ---------- deterministic random ----------
+function rng(seed) {
+  let a = seed >>> 0;
+  const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  r.uniform = (lo, hi) => lo + (hi - lo) * r();
+  r.gauss = (m, sd) => m + sd * Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+  return r;
+}
+const envelope = (y) => { const u = Math.min(1, Math.max(0, (y - Y0) / (Y1 - Y0))); return 0.44 * Math.pow(1 - u, 1.05) + 0.02; };
+const growTime = (y) => T_GROW[0] + (T_GROW[1] - T_GROW[0]) * Math.min(1, Math.max(0, y / Y1));
+
+// ---------- renderer + ASCII pass ----------
+THREE.ColorManagement.enabled = false;
+const canvas = document.getElementById('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+} catch (err) {
+  document.getElementById('nogl').hidden = false;
+  throw err;
+}
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
+camera.position.set(0, 3.4, 10.8);
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, 1.75, 0);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minDistance = 4; controls.maxDistance = 22;
+controls.minPolarAngle = 0.6; controls.maxPolarAngle = 1.75;
+controls.autoRotate = true; controls.autoRotateSpeed = 2.2;
+
+let rt = null, grid = { cols: 1, rows: 1, cw: 8, ch: 14 };
+const asciiUniforms = {
+  uScene: { value: null }, uAtlas: { value: null }, uGrid: { value: new THREE.Vector2() },
+  uCell: { value: new THREE.Vector2() }, uCount: { value: RAMP.length }, uBg: { value: BG },
+};
+const asciiMat = new THREE.ShaderMaterial({
+  uniforms: asciiUniforms,
+  vertexShader: `void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D uScene, uAtlas; uniform vec2 uGrid, uCell; uniform float uCount; uniform vec3 uBg;
+    void main(){
+      vec2 cell = floor(gl_FragCoord.xy / uCell);
+      vec3 c = texture2D(uScene, (cell + 0.5) / uGrid).rgb;
+      float lum = max(max(c.r, c.g), c.b);
+      float idx = floor(clamp(pow(lum, 0.75) * 1.1, 0.0, 0.999) * uCount);
+      vec2 local = fract(gl_FragCoord.xy / uCell);
+      float g = texture2D(uAtlas, vec2((idx + local.x) / uCount, local.y)).a;
+      vec3 col = c / max(lum, 1e-3) * (0.45 + 0.75 * lum);
+      gl_FragColor = vec4(mix(uBg, col, g), 1.0);
+    }`,
+  depthTest: false, depthWrite: false,
+});
+const asciiScene = new THREE.Scene();
+asciiScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), asciiMat));
+const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+function buildAtlas(cw, ch) {
+  const cv = document.createElement('canvas');
+  cv.width = cw * RAMP.length; cv.height = ch;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(ch * 0.82)}px Menlo, Consolas, "DejaVu Sans Mono", monospace`;
+  [...RAMP].forEach((s, i) => ctx.fillText(s, i * cw + cw / 2, ch / 2 + 1));
+  const tex = new THREE.CanvasTexture(cv);
+  tex.minFilter = tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight, dpr = renderer.getPixelRatio();
+  renderer.setSize(w, h, false);
+  const size = CELL_SIZES[state.cellIdx];
+  const cw = Math.round(size * dpr), ch = Math.round(size * 1.75 * dpr);
+  const cols = Math.ceil((w * dpr) / cw), rows = Math.ceil((h * dpr) / ch);
+  grid = { cols, rows, cw, ch };
+  if (rt) rt.dispose();
+  rt = new THREE.WebGLRenderTarget(cols * 2, rows * 2, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
+  asciiUniforms.uScene.value = rt.texture;
+  if (asciiUniforms.uAtlas.value) asciiUniforms.uAtlas.value.dispose();
+  asciiUniforms.uAtlas.value = buildAtlas(cw, ch);
+  asciiUniforms.uGrid.value.set(cols, rows);
+  asciiUniforms.uCell.value.set(cw, ch);
+  camera.aspect = (cols * cw) / (rows * ch);
+  camera.updateProjectionMatrix();
+  pointUniforms.uScale.value = (rows * 2) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+}
+
+// ---------- point material (needles, tinsel, lights, snow, sky) ----------
+// kind: 0 needle (grows radially, theme-coloured), 1 plain colour, 2 tinsel shimmer, 3 blinking light, 4 twinkling star
+const pointUniforms = {
+  uTime: { value: 0 }, uScale: { value: 100 },
+  uDark: { value: new THREE.Color() }, uBright: { value: new THREE.Color() }, uTinsel: { value: new THREE.Color() },
+};
+function makePointsMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: pointUniforms,
+    vertexShader: `
+      attribute vec3 color; attribute float appear, kind, phase, shade, size;
+      uniform float uTime, uScale; uniform vec3 uDark, uBright, uTinsel;
+      varying vec3 vCol;
+      void main(){
+        float g = clamp((uTime - appear) / 0.8, 0.0, 1.0); g = 1.0 - pow(1.0 - g, 3.0);
+        vec3 p = position;
+        if (kind < 0.5) p.xz *= g;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float cz = (modelViewMatrix * vec4(0.0, p.y, 0.0, 1.0)).z;
+        float depthShade = 0.35 + 0.65 * clamp(0.5 + (mv.z - cz) / 3.2, 0.0, 1.0);
+        vec3 c; float sz = size;
+        if (kind < 0.5)      c = mix(uDark, uBright, shade) * depthShade;
+        else if (kind < 1.5) c = color;
+        else if (kind < 2.5) c = uTinsel * (0.65 + 0.35 * sin(uTime * 6.0 + phase)) * depthShade;
+        else if (kind < 3.5) { float b = 0.5 + 0.5 * sin(uTime * 3.0 + phase); c = color * (0.25 + 1.0 * b); sz *= 0.8 + 0.6 * b; }
+        else                 c = color * (0.35 + 0.65 * (0.5 + 0.5 * sin(uTime * 2.0 + phase)));
+        vCol = c;
+        gl_PointSize = uTime < appear ? 0.0 : max(1.6, sz * uScale / -mv.z);
+      }`,
+    fragmentShader: `
+      varying vec3 vCol;
+      void main(){ if (length(gl_PointCoord - 0.5) > 0.5) discard; gl_FragColor = vec4(vCol, 1.0); }`,
+  });
+}
+const pointsMat = makePointsMaterial();
+
+function makePoints(list, maxCount) {
+  const n = maxCount || list.length;
+  const geo = new THREE.BufferGeometry();
+  const f = (k) => new Float32Array(n * k);
+  const pos = f(3), col = f(3), appear = f(1), kind = f(1), phase = f(1), shade = f(1), size = f(1);
+  list.forEach((p, i) => {
+    pos.set([p.x, p.y, p.z], i * 3); col.set(p.c || [1, 1, 1], i * 3);
+    appear[i] = p.t0 || 0; kind[i] = p.k || 0; phase[i] = p.ph || 0; shade[i] = p.s || 0; size[i] = p.sz || 0.06;
+  });
+  for (const [name, arr, k] of [['position', pos, 3], ['color', col, 3], ['appear', appear, 1], ['kind', kind, 1],
+                                ['phase', phase, 1], ['shade', shade, 1], ['size', size, 1]]) {
+    geo.setAttribute(name, new THREE.BufferAttribute(arr, k));
+  }
+  geo.setDrawRange(0, list.length);
+  const pts = new THREE.Points(geo, pointsMat);
+  pts.frustumCulled = false;
+  return pts;
+}
+const hexRGB = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+
+// ---------- lights ----------
+scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(-4, 6, 7); scene.add(key);
+const fill = new THREE.DirectionalLight(0xbcd0ff, 0.6); fill.position.set(6, 3, 3); scene.add(fill);
+const warm = new THREE.PointLight(0xffb050, 0, 9, 0); warm.position.set(0, 1.2, 2.5); scene.add(warm);
+
+// ---------- shared: ground, sky, snow ----------
+const ground = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0x0e1426, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+{
+  const r = rng(3), stars = [];
+  for (let i = 0; i < 700; i++) {
+    const th = r() * Math.PI * 2, ph = r() * 1.2 + 0.15, R = 60;
+    stars.push({ x: R * Math.sin(ph) * Math.cos(th), y: R * Math.cos(ph) * 0.8 + 4, z: R * Math.sin(ph) * Math.sin(th),
+                 c: [0.55, 0.57, 0.65], k: 4, ph: r() * 6.28, sz: 0.1 });
+  }
+  scene.add(makePoints(stars));
+}
+
+const FLAKES = 900, flakes = [];
+const snowR = rng(11);
+function spawnFlake(f, anyY) {
+  f.x = snowR.uniform(-6, 6); f.z = snowR.uniform(-6, 6); f.y = anyY ? snowR.uniform(0, 8) : 8;
+  f.v = snowR.uniform(0.35, 0.8); f.ph = snowR() * 6.28;
+}
+for (let i = 0; i < FLAKES; i++) { const f = {}; spawnFlake(f, true); flakes.push(f); }
+const snowPts = makePoints(flakes.map(() => ({ x: 0, y: -10, z: 0, c: [0.6, 0.62, 0.7], k: 1, sz: 0.02 })));
+scene.add(snowPts);
+const MAX_STUCK = 2500, MAX_PILE = 6000;
+const stuckPts = makePoints([], MAX_STUCK); scene.add(stuckPts);
+const pilePts = makePoints([], MAX_PILE); scene.add(pilePts);
+const snowCount = { stuck: 0, pile: 0 };
+function addSnow(pts, max, which, x, y, z) {
+  const i = snowCount[which] % max;
+  const a = pts.geometry.attributes;
+  a.position.setXYZ(i, x, y, z); a.color.setXYZ(i, 0.9, 0.93, 1); a.kind.setX(i, 1); a.size.setX(i, 0.035);
+  a.position.needsUpdate = a.color.needsUpdate = a.kind.needsUpdate = a.size.needsUpdate = true;
+  snowCount[which]++;
+  pts.geometry.setDrawRange(0, Math.min(snowCount[which], max));
+}
+function clearSnow() {
+  snowCount.stuck = snowCount.pile = 0;
+  stuckPts.geometry.setDrawRange(0, 0); pilePts.geometry.setDrawRange(0, 0);
+}
+
+// ---------- scene 1: tree ----------
+const tree = new THREE.Group(); scene.add(tree);
+const treeParts = {};
+{
+  const r = rng(7), needles = [], tips = [], tinsel = [], spiral = [], tipLights = [];
+  for (let i = 0; i < 16; i++) {
+    const y = Y0 + 0.03 + (Y1 - 0.05 - Y0 - 0.03) * i / 15, u = (y - Y0) / (Y1 - Y0);
+    const R = envelope(y) + 0.06, nb = Math.floor(5 + 5 * (1 - u));
+    for (let b = 0; b < nb; b++) {
+      const a = Math.PI * 2 * (b + 0.35 * r()) / nb + i * 0.77, L = R * r.uniform(0.6, 1.25);
+      const n = Math.floor(20 + 420 * L);
+      for (let j = 0; j < n; j++) {
+        const s = Math.pow(r(), 0.6), ang = a + r.gauss(0, 0.045 + 0.06 * s), rad = s * L;
+        const py = y - 0.22 * L * s * s + r.gauss(0, 0.008);
+        const p = { x: rad * Math.cos(ang) * S, y: py * S, z: rad * Math.sin(ang) * S, k: 0, s: Math.pow(r(), 0.8), t0: growTime(py), sz: 0.07 };
+        needles.push(p);
+        if (s > 0.9) tips.push(p);
+      }
+    }
+  }
+  for (let i = 0; i < 3000; i++) {
+    const y = r.uniform(Y0, Y1), rad = envelope(y) * 0.55 * Math.sqrt(r()), a = r() * 6.283;
+    needles.push({ x: rad * Math.cos(a) * S, y: y * S, z: rad * Math.sin(a) * S, k: 0, s: 0.15 * r(), t0: growTime(y), sz: 0.08 });
+  }
+  for (let k = 0; k < 1800; k++) {
+    const u = k / 1799, ang = 3.6 * Math.PI * 2 * u, sw = Math.sin(Math.PI * ((ang / (Math.PI * 2 / 5)) % 1));
+    const y = Y1 - 0.06 - (Y1 - Y0 - 0.12) * u - 0.03 * sw, rad = envelope(y) + 0.015;
+    tinsel.push({ x: rad * Math.cos(ang) * S, y: y * S, z: rad * Math.sin(ang) * S, k: 2, ph: r() * 6.28, t0: T_TINSEL + 2.5 * u, sz: 0.07 });
+  }
+  for (let k = 0; k < 170; k++) {
+    const u = k / 169, ang = 4.5 * Math.PI * 2 * u + Math.PI, y = Y1 - 0.04 - (Y1 - Y0 - 0.08) * u, rad = envelope(y) + 0.02;
+    spiral.push({ x: rad * Math.cos(ang) * S, y: y * S, z: rad * Math.sin(ang) * S, k: 3, ph: r() * 6.28, t0: T_LIGHTS + 3 * u, sz: 0.11, ci: Math.floor(r() * 64) });
+  }
+  for (let k = 0; k < 170; k++) {
+    const p = tips[Math.floor(r() * tips.length)];
+    tipLights.push({ x: p.x * 1.04, y: p.y, z: p.z * 1.04, k: 3, ph: r() * 6.28, t0: T_LIGHTS + 3 * r(), sz: 0.11, ci: Math.floor(r() * 64) });
+  }
+  treeParts.needles = makePoints(needles);
+  treeParts.tinsel = makePoints(tinsel);
+  treeParts.spiral = makePoints(spiral); treeParts.spiral.userData.src = spiral;
+  treeParts.tips = makePoints(tipLights); treeParts.tips.userData.src = tipLights;
+  Object.values(treeParts).forEach((p) => tree.add(p));
+
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, (Y0 + 0.1) * S, 16),
+                               new THREE.MeshStandardMaterial({ color: 0x784b28, roughness: 0.9 }));
+  trunk.position.y = (Y0 + 0.1) * S / 2; tree.add(trunk);
+
+  // baubles
+  treeParts.balls = [];
+  for (let k = 0; k < 22; k++) {
+    const u = (k + r()) / 22, y = Y0 + 0.07 + u * (Y1 - Y0 - 0.2), a = k * 2.39996 + r() * 0.4;
+    const rad = 0.04 + 0.03 * (1 - u), d = envelope(y) + rad * 0.1;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(rad * S, 20, 14),
+                             new THREE.MeshStandardMaterial({ roughness: 0.25, metalness: 0.35 }));
+    m.position.set(d * Math.cos(a) * S, y * S, d * Math.sin(a) * S);
+    m.userData = { t0: T_BALLS + r() * 2, ci: k % 3 ? 0 : 1 };
+    tree.add(m); treeParts.balls.push(m);
+  }
+
+  // star: extruded 5-point star that always faces the camera
+  const shape = new THREE.Shape();
+  for (let k = 0; k < 10; k++) {
+    const a = Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 0.16 : 0.4;
+    k ? shape.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : shape.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  const star = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 }),
+                              new THREE.MeshStandardMaterial({ color: 0xffcd3c, emissive: 0xffb020, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.5 }));
+  star.position.y = STAR_Y * S; treeParts.star = star; tree.add(star);
+
+  // presents
+  treeParts.gifts = [];
+  const gift = (w, h, d, box, rib, x, z, ry) => {
+    const g = new THREE.Group();
+    const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(box)); body.position.y = h / 2; g.add(body);
+    const r1 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.14, h * 1.02, d * 1.02), mat(rib)); r1.position.y = h / 2; g.add(r1);
+    const r2 = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, h * 1.02, d * 0.14), mat(rib)); r2.position.y = h / 2; g.add(r2);
+    for (const s of [-1, 1]) {
+      const bow = new THREE.Mesh(new THREE.TorusGeometry(w * 0.13, w * 0.04, 8, 16), mat(rib));
+      bow.position.set(s * w * 0.12, h + w * 0.1, 0); bow.rotation.y = s * 0.6; g.add(bow);
+    }
+    g.position.set(x, 0, z); g.rotation.y = ry; g.scale.y = 0.001;
+    tree.add(g); treeParts.gifts.push(g);
+  };
+  gift(0.6, 0.45, 0.6, 0xffc337, 0xe1232d, -1.6, 0.9, 0.3);
+  gift(0.7, 0.55, 0.7, 0x325fe6, 0xf5f5ff, 0.3, 1.75, -0.2);
+  gift(0.65, 0.5, 0.65, 0xe1232d, 0xffc337, 1.75, 0.6, 0.5);
+}
+
+function applyTheme() {
+  const th = THEMES[state.theme];
+  pointUniforms.uDark.value.set(th.dark); pointUniforms.uBright.value.set(th.bright); pointUniforms.uTinsel.value.set(th.tinsel);
+  treeParts.balls.forEach((m) => { m.material.color.set(th.balls[m.userData.ci]); m.material.emissive.set(th.balls[m.userData.ci]).multiplyScalar(0.15); });
+  treeParts.star.material.color.set(th.star); treeParts.star.material.emissive.set(th.star).multiplyScalar(0.8);
+  for (const p of [treeParts.spiral, treeParts.tips]) {
+    const a = p.geometry.attributes.color;
+    p.userData.src.forEach((l, i) => { const c = hexRGB(th.lights[l.ci % th.lights.length]); a.setXYZ(i, c[0], c[1], c[2]); });
+    a.needsUpdate = true;
+  }
+}
+
+// ---------- scene 2: snowman ----------
+const snowman = new THREE.Group(); snowman.scale.setScalar(1.15); scene.add(snowman);
+{
+  const mat = (c, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, ...extra });
+  const white = mat(0xf2f5ff, { emissive: 0x2a3040 });
+  [[0.8, 0.75], [0.58, 1.95], [0.42, 2.85]].forEach(([r, y]) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 24), white); m.position.y = y; snowman.add(m);
+  });
+  const coal = mat(0x050505);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), coal); e.position.set(s * 0.14, 2.97, 0.37); snowman.add(e); }
+  for (const y of [1.75, 2.0, 2.25]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), coal); b.position.set(0, y, 0.6 - Math.abs(y - 2.0) * 0.25); snowman.add(b); }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.45, 12), mat(0xff7a1a, { emissive: 0x401800 }));
+  nose.rotation.x = Math.PI / 2; nose.position.set(0, 2.85, 0.6); snowman.add(nose);
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.09, 10, 32), mat(0xe1232d, { emissive: 0x300000 }));
+  scarf.rotation.x = Math.PI / 2; scarf.position.y = 2.48; snowman.add(scarf);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 0.06), mat(0xe1232d, { emissive: 0x300000 }));
+  tail.position.set(0.22, 2.2, 0.4); tail.rotation.z = 0.2; snowman.add(tail);
+  for (const s of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.1, 6), mat(0x6b4226));
+    arm.position.set(s * 0.95, 2.25, 0); arm.rotation.z = s * -1.0; snowman.add(arm);
+  }
+  const hatMat = mat(0x2a2a33, { roughness: 0.5 });
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 32), hatMat); brim.position.y = 3.22; snowman.add(brim);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.5, 32), hatMat); crown.position.y = 3.48; snowman.add(crown);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.1, 32), mat(0xe1232d)); band.position.y = 3.3; snowman.add(band);
+}
+
+// ---------- scene 3: ornament ----------
+const ornament = new THREE.Group(); scene.add(ornament);
+const ornamentSwing = new THREE.Group(); ornamentSwing.position.y = 4.1; ornament.add(ornamentSwing);
+{
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
+  const ctx = cv.getContext('2d');
+  const bands = ['#c8102e', '#f5f5ff', '#1f7a3a', '#ffc337', '#c8102e', '#f5f5ff', '#1f7a3a', '#c8102e'];
+  bands.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, i * 32, 512, 32); });
+  ctx.strokeStyle = '#ffc337'; ctx.lineWidth = 6; ctx.beginPath();
+  for (let x = 0; x <= 512; x += 16) ctx.lineTo(x, 128 + (x / 16 % 2 ? -14 : 14));
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(cv);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1.35, 48, 32), new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0x555555, roughness: 0.25, metalness: 0.3 }));
+  ball.position.y = -2.0; ornamentSwing.add(ball);
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffc337, roughness: 0.3, metalness: 0.7, emissive: 0x402800 });
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.3, 24), gold); cap.position.y = -0.55; ornamentSwing.add(cap);
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.035, 8, 24), gold); hook.position.y = -0.28; ornamentSwing.add(hook);
+  ornament.userData.ball = ball;
+}
+
+// ---------- scene 4: countdown ----------
+const countdown = new THREE.Group(); scene.add(countdown);
+const cdCanvas = document.createElement('canvas'); cdCanvas.width = 1024; cdCanvas.height = 420;
+const cdTex = new THREE.CanvasTexture(cdCanvas);
+const cdPlane = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 2.95), new THREE.MeshBasicMaterial({ map: cdTex, transparent: true }));
+cdPlane.position.y = 2.6; countdown.add(cdPlane);
+let cdLast = '';
+// Time left until 25 December (local time; JS months count from 0). On the day itself it says Merry Christmas.
+function countdownLines(now) {
+  let target = new Date(now.getFullYear(), 11, 25);
+  const isDay = now.getMonth() === 11 && now.getDate() === 25;
+  if (now > target && !isDay) target = new Date(now.getFullYear() + 1, 11, 25);
+  const ms = Math.max(0, target - now), s = Math.floor(ms / 1000);
+  const d = Math.floor(s / 86400), hh = Math.floor(s / 3600) % 24, mm = Math.floor(s / 60) % 60, ss = s % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return isDay ? ['MERRY', 'CHRISTMAS!', ''] : [`${d} DAYS`, `${pad(hh)}:${pad(mm)}:${pad(ss)}`, 'UNTIL CHRISTMAS'];
+}
+function drawCountdown() {
+  const lines = countdownLines(new Date());
+  const key = lines.join('|');
+  if (key === cdLast) return;
+  cdLast = key;
+  const ctx = cdCanvas.getContext('2d');
+  ctx.clearRect(0, 0, 1024, 420);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = 'bold 150px Menlo, monospace'; ctx.fillStyle = '#e1232d'; ctx.fillText(lines[0], 512, 85);
+  ctx.font = 'bold 140px Menlo, monospace'; ctx.fillStyle = '#ffc337'; ctx.fillText(lines[1], 512, 240);
+  ctx.font = 'bold 64px Menlo, monospace'; ctx.fillStyle = '#3cc85a'; ctx.fillText(lines[2], 512, 370);
+  cdTex.needsUpdate = true;
+}
+
+const groups = { tree, snowman, ornament, countdown };
+function setScene(name) {
+  state.scene = name;
+  for (const [k, g] of Object.entries(groups)) g.visible = k === name;
+  restart();
+}
+
+// ---------- music: Jingle Bells chorus (public domain), Web Audio ----------
+const N = { C3: 130.81, F3: 174.61, G3: 196.0, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99 };
+const MELODY = [
+  ['E5', 1], ['E5', 1], ['E5', 2], ['E5', 1], ['E5', 1], ['E5', 2], ['E5', 1], ['G5', 1], ['C5', 1.5], ['D5', 0.5], ['E5', 4],
+  ['F5', 1], ['F5', 1], ['F5', 1.5], ['F5', 0.5], ['F5', 1], ['E5', 1], ['E5', 1], ['E5', 0.5], ['E5', 0.5],
+  ['E5', 1], ['D5', 1], ['D5', 1], ['E5', 1], ['D5', 2], ['G5', 2],
+  ['E5', 1], ['E5', 1], ['E5', 2], ['E5', 1], ['E5', 1], ['E5', 2], ['E5', 1], ['G5', 1], ['C5', 1.5], ['D5', 0.5], ['E5', 4],
+  ['F5', 1], ['F5', 1], ['F5', 1.5], ['F5', 0.5], ['F5', 1], ['E5', 1], ['E5', 1], ['E5', 0.5], ['E5', 0.5],
+  ['G5', 1], ['G5', 1], ['F5', 1], ['D5', 1], ['C5', 4],
+];
+const BASS = ['C3', 'C3', 'C3', 'C3', 'F3', 'C3', 'G3', 'G3', 'C3', 'C3', 'C3', 'C3', 'F3', 'C3', 'G3', 'C3'];
+const BEAT = 0.3;
+let audio = null, musicTimer = null, nextNote = 0, noteIdx = 0, beatPos = 0;
+function ensureAudio() {
+  if (audio) return audio;
+  const ctx = new AudioContext();
+  const master = ctx.createGain(); master.gain.value = 0.18;
+  const dest = ctx.createMediaStreamDestination();
+  master.connect(ctx.destination); master.connect(dest);
+  audio = { ctx, master, dest };
+  return audio;
+}
+function tone(freq, start, dur, type, vol) {
+  const { ctx, master } = audio;
+  const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+  o.type = type; o.frequency.value = freq; f.type = 'lowpass'; f.frequency.value = 2400;
+  g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(vol, start + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.001, start + Math.max(0.08, dur * 0.95));
+  o.connect(f); f.connect(g); g.connect(master); o.start(start); o.stop(start + dur + 0.05);
+}
+function bell(start) {
+  const { ctx, master } = audio;
+  const len = Math.floor(ctx.sampleRate * 0.08), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  const src = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = ctx.createGain();
+  src.buffer = buf; hp.type = 'highpass'; hp.frequency.value = 6000; g.gain.value = 0.35;
+  src.connect(hp); hp.connect(g); g.connect(master); src.start(start);
+}
+function schedule() {
+  const { ctx } = audio;
+  while (nextNote < ctx.currentTime + 0.4) {
+    const [n, beats] = MELODY[noteIdx];
+    tone(N[n], nextNote, beats * BEAT, 'square', 0.22);
+    const bar = Math.floor(beatPos / 4) % BASS.length;
+    if (beatPos % 2 === 0) tone(N[BASS[bar]], nextNote, BEAT * 1.8, 'triangle', 0.5);
+    if (Number.isInteger(beatPos)) bell(nextNote);
+    nextNote += beats * BEAT; beatPos += beats;
+    noteIdx = (noteIdx + 1) % MELODY.length;
+    if (noteIdx === 0) beatPos = 0;
+  }
+}
+function toggleMusic() {
+  ensureAudio();
+  state.music = !state.music;
+  if (state.music) {
+    audio.ctx.resume();
+    nextNote = audio.ctx.currentTime + 0.05; noteIdx = 0; beatPos = 0;
+    musicTimer = setInterval(schedule, 100); schedule();
+  } else {
+    clearInterval(musicTimer); musicTimer = null;
+  }
+}
+
+// ---------- screenshot + recording ----------
+let wantShot = false, recorder = null, chunks = [];
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function toggleRecord() {
+  if (recorder) { recorder.stop(); return; }
+  const stream = canvas.captureStream(30);
+  if (state.music && audio) audio.dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+  const type = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+  recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
+  chunks = [];
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  recorder.onstop = () => {
+    download(new Blob(chunks, { type }), `xmas-tree.${type.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+    recorder = null; state.recording = false;
+    syncPanel();
+  };
+  recorder.start(); state.recording = true;
+}
+
+// ---------- input ----------
+function orbit(dTheta, dPhi) {
+  const off = camera.position.clone().sub(controls.target), sp = new THREE.Spherical().setFromVector3(off);
+  sp.theta += dTheta; sp.phi = THREE.MathUtils.clamp(sp.phi + dPhi, controls.minPolarAngle, controls.maxPolarAngle);
+  off.setFromSpherical(sp); camera.position.copy(controls.target).add(off);
+}
+function restart() { state.t = 0; clearSnow(); flakes.forEach((f) => spawnFlake(f, true)); }
+const hint = document.getElementById('hint');
+const hideHint = () => hint.classList.add('gone');
+canvas.addEventListener('pointerdown', hideHint);
+canvas.addEventListener('wheel', hideHint, { passive: true });
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  // A focused panel button or slider keeps Space, Enter and the arrows for itself.
+  const inControl = e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement;
+  if (inControl && (k === ' ' || k === 'enter' || k.startsWith('arrow'))) return;
+  hideHint();
+  if (k === ' ') { state.paused = !state.paused; e.preventDefault(); }
+  else if (k === 'r') restart();
+  else if (k === 'l') state.lights = LIGHT_MODES[(LIGHT_MODES.indexOf(state.lights) + 1) % LIGHT_MODES.length];
+  else if (k === 't') { state.theme = THEME_NAMES[(THEME_NAMES.indexOf(state.theme) + 1) % THEME_NAMES.length]; applyTheme(); }
+  else if (k === 'h') { state.cellIdx = (state.cellIdx + 1) % CELL_SIZES.length; resize(); }
+  else if (k === 'm') toggleMusic();
+  else if (k === 's') wantShot = true;
+  else if (k === 'v') toggleRecord();
+  else if ('1234'.includes(k) && k.length === 1) setScene(SCENES[+k - 1]);
+  else if (k === 'arrowleft') orbit(0.15, 0);
+  else if (k === 'arrowright') orbit(-0.15, 0);
+  else if (k === 'arrowup') orbit(0, -0.08);
+  else if (k === 'arrowdown') orbit(0, 0.08);
+  syncPanel();
+});
+window.addEventListener('resize', resize);
+
+/* ---------- panel ---------- */
+const menu = document.getElementById('menu');
+const panel = document.getElementById('panel');
+const cellInput = document.getElementById('cell'), cellOut = document.getElementById('cell-v');
+const recBtn = document.getElementById('rec');
+panel.addEventListener('submit', (e) => e.preventDefault());
+menu.addEventListener('click', () => {
+  const open = panel.hidden;
+  panel.hidden = !open;
+  menu.setAttribute('aria-expanded', String(open));
+});
+
+function segGroup(attr, onPick) {
+  for (const b of panel.querySelectorAll(`[data-${attr}]`)) {
+    b.addEventListener('click', () => { onPick(b.dataset[attr]); syncPanel(); });
+  }
+}
+segGroup('scene', (v) => setScene(v));
+segGroup('theme', (v) => { state.theme = v; applyTheme(); });
+segGroup('lights', (v) => { state.lights = v; });
+segGroup('music', (v) => { if ((v === '1') !== state.music) toggleMusic(); });
+cellInput.max = String(CELL_SIZES.length - 1);
+cellInput.addEventListener('input', () => { state.cellIdx = Number(cellInput.value); resize(); syncPanel(); });
+document.getElementById('shot').addEventListener('click', () => { wantShot = true; });
+recBtn.addEventListener('click', () => { toggleRecord(); syncPanel(); });
+
+// Keys and buttons change the same state; this copies it back into the panel.
+function syncPanel() {
+  const picked = { scene: state.scene, theme: state.theme, lights: state.lights, music: state.music ? '1' : '0' };
+  for (const [attr, v] of Object.entries(picked)) {
+    for (const b of panel.querySelectorAll(`[data-${attr}]`)) b.setAttribute('aria-pressed', String(b.dataset[attr] === v));
+  }
+  cellInput.value = String(state.cellIdx);
+  cellOut.textContent = `${CELL_SIZES[state.cellIdx]} px`;
+  recBtn.setAttribute('aria-pressed', String(state.recording));
+}
+
+// ---------- overlays ----------
+const msgEl = document.getElementById('msg'), hudBL = document.getElementById('hud-bl'),
+      hudTR = document.getElementById('hud-tr'), hudTL = document.getElementById('hud-tl');
+const spaced = [...MESSAGE].join(' ');
+const tints = ['var(--red)', 'var(--gold)', 'var(--green)'];
+let msgKey = '';
+function updateOverlays() {
+  const t = state.t;
+  const showMsg = state.scene !== 'countdown' && t > (state.scene === 'tree' ? T_MSG : 1.5);
+  const shown = showMsg ? Math.min(spaced.length, Math.floor((t - (state.scene === 'tree' ? T_MSG : 1.5)) * 10)) : 0;
+  const phase = Math.floor(t * 1.5);
+  const key = `${shown}|${phase}`;
+  if (key !== msgKey) {
+    msgKey = key;
+    msgEl.innerHTML = [...spaced.slice(0, shown)].map((s, i) => `<span style="color:${tints[(Math.floor(i / 4) + phase) % 3]}">${s === ' ' ? ' ' : s.replace(/[<>&]/g, '')}</span>`).join('');
+  }
+  const deg = ((THREE.MathUtils.radToDeg(controls.getAzimuthalAngle()) % 360) + 360) % 360;
+  const lights = state.scene === 'tree' && state.lights !== 'off' ? 170 : 0;
+  hudBL.textContent = `xmas-tree.html · ${state.scene} · ${state.theme} · ${CELL_SIZES[state.cellIdx]}px cells · music ${state.music ? 'on' : 'off'}${state.paused ? ' · paused' : ''}\n` +
+    `rotation ${deg.toFixed(2).padStart(6)}°   lights ${lights} (${state.lights})   grid ${grid.cols}×${grid.rows}   snow ${Math.min(snowCount.stuck, MAX_STUCK) + Math.min(snowCount.pile, MAX_PILE)}`;
+  hudTR.textContent = `◆ t ${t.toFixed(2).padStart(5, '0')}s`;
+  hudTL.textContent = state.recording ? '● REC (V to stop)' : '';
+}
+
+// ---------- per-frame update ----------
+const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+function update(dt) {
+  const t = state.t;
+  pointUniforms.uTime.value = t;
+  if (state.scene === 'tree') {
+    treeParts.spiral.visible = state.lights === 'spiral';
+    treeParts.tips.visible = state.lights === 'tips';
+    warm.intensity = state.lights === 'off' ? 0 : 2.2 * ease((t - T_LIGHTS) / 3) * (0.85 + 0.15 * Math.sin(t * 3));
+    treeParts.balls.forEach((m) => { const g = ease((t - m.userData.t0) / 0.6); m.scale.setScalar(Math.max(0.001, g * (1 + 0.25 * Math.sin(Math.PI * g)))); });
+    const sg = ease((t - T_STAR) / 0.8);
+    treeParts.star.scale.setScalar(Math.max(0.001, sg));
+    treeParts.star.quaternion.copy(camera.quaternion);
+    treeParts.star.material.emissiveIntensity = 0.8 + 0.3 * Math.sin(t * 4);
+    treeParts.gifts.forEach((g, i) => { g.scale.y = Math.max(0.001, ease((t - T_GIFTS - i * 0.3) / 0.6)); });
+  } else {
+    warm.intensity = state.scene === 'snowman' ? 0.8 : 0.4;
+  }
+  if (state.scene === 'ornament') {
+    ornamentSwing.rotation.z = 0.18 * Math.sin(t * 1.3);
+    ornament.userData.ball.rotation.y = t * 0.8;
+  }
+  if (state.scene === 'countdown') {
+    drawCountdown();
+    cdPlane.quaternion.copy(camera.quaternion);
+    cdPlane.position.y = 2.6 + 0.08 * Math.sin(t * 1.5);
+  }
+
+  // snow: fall, stick to the tree, pile up on the ground
+  const pos = snowPts.geometry.attributes.position;
+  const treeReady = state.scene === 'tree' && t > T_GROW[1];
+  flakes.forEach((f, i) => {
+    f.y -= f.v * dt; f.x += Math.sin(t + f.ph) * 0.12 * dt;
+    if (treeReady && f.y > Y0 * S && f.y < Y1 * S) {
+      const rr = Math.hypot(f.x, f.z), env = envelope(f.y / S) * S;
+      if (rr < env * 1.03 && rr > env * 0.8) { addSnow(stuckPts, MAX_STUCK, 'stuck', f.x, f.y, f.z); spawnFlake(f); }
+    }
+    if (f.y <= 0.02) {
+      if (Math.hypot(f.x, f.z) < 7) addSnow(pilePts, MAX_PILE, 'pile', f.x, 0.02 + Math.random() * 0.05, f.z);
+      spawnFlake(f);
+    }
+    pos.setXYZ(i, f.x, f.y, f.z);
+  });
+  pos.needsUpdate = true;
+  stuckPts.visible = state.scene === 'tree';
+}
+
+// ---------- loop ----------
+// Reduced motion shows the finished scene with the message typed out, held still (the countdown still ticks).
+const T_STILL = T_MSG + spaced.length / 10 + 0.5;
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (reduceMotion.matches) {
+    state.t = Math.max(state.t, T_STILL);
+    update(0);
+  } else if (!state.paused) {
+    state.t += dt;
+    if (state.t > LOOP_S) restart();
+    update(dt);
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+function draw() {
+  controls.autoRotate = !state.paused && !reduceMotion.matches;
+  controls.update();
+  renderer.setRenderTarget(rt); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); renderer.render(asciiScene, orthoCam);
+  if (wantShot) { wantShot = false; canvas.toBlob((b) => download(b, 'xmas-tree.png')); }
+  updateOverlays();
+}
+
+resize();
+applyTheme();
+for (const [k, g] of Object.entries(groups)) g.visible = k === state.scene;
+syncPanel();
+update(0);
+requestAnimationFrame(frame);
+// Test hook. drawAt(t) pauses and draws the frame at t seconds (background tabs throttle requestAnimationFrame).
+window.__xmas = { state, setScene, grid: () => grid, snow: snowCount, audioState: () => audio && audio.ctx.state,
+  drawAt: (t) => { state.t = t; state.paused = true; update(0); draw(); return hudBL.textContent; } };
+</script>
+</body>
+</html>
