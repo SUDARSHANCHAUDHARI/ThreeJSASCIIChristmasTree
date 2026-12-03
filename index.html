@@ -758,7 +758,8 @@ function syncPanel() {
 
 // ---------- overlays ----------
 const msgEl = document.getElementById('msg'), hudBL = document.getElementById('hud-bl'),
-      hudTR = document.getElementById('hud-tr'), hudTL = document.getElementById('hud-tl');
+      hudTR = document.getElementById('hud-tr'), hudTL = document.getElementById('hud-tl'),
+      visitsEl = document.getElementById('visits');
 const spaced = [...MESSAGE].join(' ');
 const tints = ['var(--red)', 'var(--gold)', 'var(--green)'];
 let msgKey = '';
@@ -778,6 +779,11 @@ function updateOverlays() {
     `rotation ${deg.toFixed(2).padStart(6)}°   lights ${lights} (${state.lights})   grid ${grid.cols}×${grid.rows}   snow ${Math.min(snowCount.stuck, MAX_STUCK) + Math.min(snowCount.pile, MAX_PILE)}`;
   hudTR.textContent = `◆ t ${t.toFixed(2).padStart(5, '0')}s`;
   hudTL.textContent = state.recording ? '● REC (V to stop)' : '';
+  // The visit counter shares the top-left with the REC line, and every other corner is taken
+  // (menu and hud-bl bottom-left, hud-tr top-right, save/share bottom-right), so the counter
+  // steps aside while a recording runs and comes back when it stops. An empty counter, which is
+  // what a failed or unreachable /api/visits leaves behind, stays hidden either way.
+  visitsEl.hidden = state.recording || !visitsEl.textContent;
 }
 
 // ---------- per-frame update ----------
@@ -878,7 +884,7 @@ window.__xmas = { state, setScene, grid: () => grid, snow: snowCount, audioState
     if (!Number.isFinite(count)) return;
     try { localStorage.setItem(key, today); } catch (e) { /* fine */ }
     el.textContent = `${new Intl.NumberFormat('en-US').format(count)} ${count === 1 ? 'visit' : 'visits'}`;
-    el.hidden = false;
+    el.hidden = state.recording;   // updateOverlays owns this from here on, once per frame
   } catch (e) { /* no counter: nothing to show */ }
 })();
 </script>
