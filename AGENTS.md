@@ -57,9 +57,7 @@ A shader or WebGL error does not show up in these checks. It only appears in the
 - This repository is **public**: the project owner approved public visibility on 2026-12-04. Everything committed here is world-readable, so never add anything that should not be.
 - Do not add GitHub Actions workflows.
 
-## Open code-review findings (2026-12-02)
-
-Nothing below has been fixed; it is part of the approved look. Fix only what the owner asks for.
+## Code-review findings (2026-12-02), both fixed
 
 Both findings below were fixed on 2026-12-04 at the owner's request; nothing is outstanding.
 
